@@ -12,11 +12,14 @@ This package provides `LiveMarketData`, a concrete implementation that wraps Hum
 price and order-book snapshot surface: `get_mid_price`, `get_price_by_type` and
 `get_order_book_snapshot`. Candles and lifecycle (ready/stop/time) are excluded.
 `LiveMarketData` satisfies it; core `MarketDataProvider` stays the composer and
-delegates snapshots to this port. Known divergences from upstream
+delegates snapshots to this port. Known divergence from upstream
 `MarketDataProvider`:
 
 - `get_order_book_snapshot` returns an `OrderBookSnapshot`, not upstream's `(DataFrame, DataFrame)` tuple.
-- The snapshot timestamp comes from `time.time()` (ms), not the order book's own timestamp.
+
+Snapshot timestamp: `OrderBookSnapshot.timestamp` (ms) is taken from the order
+book's own `timestamp` (seconds, converted to ms) when it is present and valid
+(a positive number). Otherwise it falls back to wall-clock `time.time()` in ms.
 
 ## Installation
 
