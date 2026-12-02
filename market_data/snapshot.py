@@ -7,14 +7,12 @@ lifecycle (ready/stop/time) are deliberately not part of this Protocol.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from decimal import Decimal  # noqa: TC003
+from typing import Protocol, runtime_checkable
 
-if TYPE_CHECKING:
-    from decimal import Decimal
+from data_type_primitives.order_book import OrderBookSnapshot  # noqa: TC002
 
-    from data_type_primitives.order_book import OrderBookSnapshot
-
-    from market_data.hb_compat.common import PriceType
+from market_data.hb_compat.common import PriceType  # noqa: TC001
 
 
 @runtime_checkable

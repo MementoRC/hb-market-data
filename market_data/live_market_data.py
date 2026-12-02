@@ -6,11 +6,12 @@ import time
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from data_type_primitives.order_book import OrderBookSnapshot  # noqa: TC002
+
+from market_data.hb_compat.common import PriceType  # noqa: TC001
+
 if TYPE_CHECKING:
     from data_type_primitives.candle import CandleData
-    from data_type_primitives.order_book import OrderBookSnapshot
-
-    from market_data.hb_compat.common import PriceType
 
 
 class LiveMarketData:
@@ -73,7 +74,16 @@ class LiveMarketData:
             for row in asks_df.values.tolist()
         ]
 
+        # Prefer the order book's own timestamp (seconds) so stale books are not
+        # labelled fresh; fall back to wall-clock time when it is unavailable.
+        source_ts = getattr(order_book, "timestamp", None)
         timestamp_ms = int(time.time() * 1_000)
+        if (
+            isinstance(source_ts, (int, float))
+            and not isinstance(source_ts, bool)
+            and source_ts > 0
+        ):
+            timestamp_ms = int(source_ts * 1_000)
         return OrderBookSnapshot(timestamp=timestamp_ms, bids=bids, asks=asks)
 
     async def get_candles(self, trading_pair: str, interval: str, limit: int) -> list[CandleData]:

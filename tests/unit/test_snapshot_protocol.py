@@ -72,8 +72,25 @@ def test_divergence_snapshot_is_not_dataframe_tuple() -> None:
     assert not isinstance(snap, tuple)
 
 
-def test_divergence_timestamp_from_time_not_order_book(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Snapshot timestamp is time.time() in ms, not the order book's own timestamp."""
+def test_timestamp_from_order_book_in_ms(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Snapshot timestamp is the order book's own timestamp (s) normalised to ms."""
     monkeypatch.setattr(time, "time", lambda: 1_700_000_000.5)
-    snap = LiveMarketData(_provider(), "binance").get_order_book_snapshot("BTC-USDT")
+    provider = _provider()
+    provider.get_order_book.return_value.timestamp = 1_600_000_000.25
+    snap = LiveMarketData(provider, "binance").get_order_book_snapshot("BTC-USDT")
+    assert snap.timestamp == 1_600_000_000_250
+
+
+def test_timestamp_falls_back_to_wall_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_000.5)
+    provider = _provider()
+    provider.get_order_book.return_value.timestamp = None
+    snap = LiveMarketData(provider, "binance").get_order_book_snapshot("BTC-USDT")
     assert snap.timestamp == 1_700_000_000_500
+
+
+def test_type_hints_resolve() -> None:
+    import typing
+
+    typing.get_type_hints(MarketSnapshot.get_order_book_snapshot)
+    typing.get_type_hints(LiveMarketData.get_price_by_type)
