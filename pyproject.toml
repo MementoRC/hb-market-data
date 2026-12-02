@@ -148,9 +148,14 @@ show_missing = true
 skip_covered = true
 exclude_lines = ["no cov", "if __name__", "if TYPE_CHECKING", "raise NotImplementedError", "@overload"]
 
-# Scope: only the order-book / price snapshot surface of MarketDataProvider, not all of
-# hummingbot.data_feed.
+# Scope: only the order-book / price snapshot surface of MarketDataProvider (the
+# MarketSnapshot port), not all of hummingbot.data_feed.
 [tool.hummingbot.supersedes]
-module = "hummingbot.data_feed.market_data_provider"
+modules = ["hummingbot.data_feed.market_data_provider"]
+# Documentary only; ignored by tooling.
+symbols = ["get_price_by_type", "get_order_book_snapshot"]
 import_path = "market_data"
+# Lists PARENT test paths that hummingbot/test/conftest.py skips at file level. The parent's
+# MarketDataProvider tests cover the whole class, so this must stay empty until a parent
+# test exercises only the snapshot surface.
 test_paths = []

@@ -10,6 +10,8 @@ if TYPE_CHECKING:
     from data_type_primitives.candle import CandleData
     from data_type_primitives.order_book import OrderBookSnapshot
 
+    from market_data.hb_compat.common import PriceType
+
 
 class LiveMarketData:
     """Adapts Hummingbot's MarketDataProvider to the MarketDataProtocol interface.
@@ -42,6 +44,12 @@ class LiveMarketData:
 
         return self._provider.get_price_by_type(  # type: ignore[no-any-return]
             self._connector_name, trading_pair, PriceType.MidPrice
+        )
+
+    def get_price_by_type(self, trading_pair: str, price_type: PriceType) -> Decimal:
+        """Return the *price_type* price for *trading_pair* from the bound connector."""
+        return self._provider.get_price_by_type(  # type: ignore[no-any-return]
+            self._connector_name, trading_pair, price_type
         )
 
     def get_order_book_snapshot(self, trading_pair: str) -> OrderBookSnapshot:
