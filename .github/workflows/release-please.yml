@@ -11,11 +11,11 @@ permissions:
   contents: read
 
 concurrency:
-  # Upkeep (development): one group per ref and event, so a newer push replaces
-  # a pending one and a manual dispatch never replaces a push. Tagging (main):
-  # one group per pushed SHA, so a queued promotion is never dropped; the tag
-  # step is create-only and safe to run concurrently.
-  group: release-please-${{ github.ref }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || 'upkeep' }}
+  # One group per ref: main runs (tagging) are serialized, so two promotions can
+  # never tag concurrently; development runs (PR upkeep) likewise. A newer push
+  # replaces a still-pending run on the same ref; the tag step is idempotent and
+  # the newer run tags the version it promotes.
+  group: release-please-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -55,9 +55,9 @@ jobs:
 
       # Tagging: runs on a push to main only (the promote); a manual dispatch never
       # tags. Version and notes are read from the promoted commit itself (manifest +
-      # CHANGELOG.md at github.sha). A new tag is created create-only on that SHA and
-      # the release is published from it (--verify-tag), so a release ships exactly
-      # what reached main. An existing tag must point at the promoted commit or an
+      # CHANGELOG.md at github.sha). The tag is created on that SHA by gh release create
+      # --target and re-checked afterwards, so a release ships exactly what reached
+      # main. An existing tag must point at the promoted commit or an
       # ancestor of it (tagged on development, then promoted); anything else fails
       # before publishing or relabelling. Lookups fail closed: only a 404 / "release
       # not found" counts as absent. Idempotent: a re-run is a no-op.
@@ -72,18 +72,24 @@ jobs:
           raw='Accept: application/vnd.github.raw'
           err="$RUNNER_TEMP/gh-err"
           version=$(gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$SHA" | jq -r '.["."]')
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+          # SemVer 2.0.0: no leading zeros, non-empty identifiers.
+          n='(0|[1-9][0-9]*)'
+          id='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          semver="^$n\.$n\.$n(-$id(\.$id)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+          if [[ ! "$version" =~ $semver ]]; then
             echo "::error::unexpected manifest version '$version'"
             exit 1
           fi
           tag="v${version}"
+          prerelease=()
+          if [[ "${version%%+*}" == *-* ]]; then prerelease=(--prerelease); fi
 
           # Prints the commit the tag points at, or nothing if the tag does not exist.
           # Any error other than a 404 fails the step.
           tag_commit() {
             if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>"$err"; then
               gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha
-            elif grep -q 'HTTP 404' "$err"; then
+            elif grep -Eq '\(HTTP 404\)$' "$err"; then
               return 0
             else
               cat "$err" >&2
@@ -105,19 +111,13 @@ jobs:
             refuse "$tag_sha"
           fi
 
-          if gh release view "$tag" >/dev/null 2>"$err"; then
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>"$err"); then
+            if [ "$draft" = "true" ]; then
+              echo "::error::$tag has a draft release; publish or delete it by hand, then re-run."
+              exit 1
+            fi
             echo "$tag release already exists; nothing to publish"
           elif grep -qi 'release not found' "$err"; then
-            if [ -z "$tag_sha" ]; then
-              # Create-only: fails if the tag appeared meanwhile (concurrent run), in
-              # which case the new tag must pass the same check.
-              if ! gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" >/dev/null 2>"$err"; then
-                cat "$err" >&2
-                tag_sha=$(tag_commit)
-                [ -n "$tag_sha" ] || { echo "::error::could not create $tag on $SHA"; exit 1; }
-                on_promoted_history "$tag_sha" || refuse "$tag_sha"
-              fi
-            fi
             gh api -H "$raw" "repos/$GH_REPO/contents/CHANGELOG.md?ref=$SHA" 2>/dev/null \
               | awk -v v="$version" '
                   /^## / { if (found) exit; if (index($0, "[" v "]") || index($0, "## " v)) { found = 1; next } }
@@ -127,7 +127,15 @@ jobs:
             else
               notes=(--generate-notes)
             fi
-            gh release create "$tag" --verify-tag --title "$tag" "${notes[@]}"
+            # Creates the tag on $SHA when it does not exist yet. --target is ignored
+            # if the tag appeared in the meantime, so the tag is re-checked and the
+            # release withdrawn if it landed anywhere else.
+            gh release create "$tag" --target "$SHA" --title "$tag" "${prerelease[@]}" "${notes[@]}"
+            tag_sha=$(tag_commit)
+            if [ -z "$tag_sha" ] || ! on_promoted_history "$tag_sha"; then
+              gh release delete "$tag" --yes || true
+              refuse "${tag_sha:-<missing>}"
+            fi
           else
             cat "$err" >&2
             exit 1
