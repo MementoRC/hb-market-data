@@ -1,0 +1,33 @@
+# .github/workflows/branch-policy.yml
+name: Branch Policy
+
+# pull_request_target runs the copy of this file from the BASE branch, so a PR
+# cannot edit the check it is judged by. It is safe here because the job has no
+# checkout, no secrets and no permissions, and never runs PR code: it only
+# compares event metadata (base/head ref and head repository).
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  branch-policy:
+    name: "Branch Policy"
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      BASE_REPO: ${{ github.repository }}
+    steps:
+      - name: Check source branch
+        run: |
+          set -euo pipefail
+          if [ "$BASE_REF" != "main" ] || [ "$HEAD_REF" != "development" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::PRs to main must come from the development branch of this repository (got $HEAD_REPO:$HEAD_REF -> $BASE_REF)"
+            exit 1
+          fi
+          echo "PR from development to main - allowed"

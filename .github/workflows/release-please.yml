@@ -175,7 +175,7 @@ jobs:
             if ! release_id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$tag" \
                 -f target_commitish="$TARGET" -f name="$tag" -F prerelease="$is_pre" \
                 "${notes[@]}" --jq .id); then
-              echo "::error::could not create release $tag. GITHUB_TOKEN cannot create refs on commits that modify workflow files; if $TARGET touches .github/workflows, create the tag with a different token."
+              echo "::error::could not create release $tag. GITHUB_TOKEN cannot create refs on commits that modify workflow files; if $TARGET touches .github/workflows, create the tag with a different token. Manual fallback (see the release checklist, manual tag check): gh release create $tag --repo $GH_REPO --target $TARGET --title $tag --generate-notes"
               exit 1
             fi
             created=true
