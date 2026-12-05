@@ -175,7 +175,9 @@ jobs:
             if ! release_id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$tag" \
                 -f target_commitish="$TARGET" -f name="$tag" -F prerelease="$is_pre" \
                 "${notes[@]}" --jq .id); then
-              echo "::error::could not create release $tag. GITHUB_TOKEN cannot create refs on commits that modify workflow files; if $TARGET touches .github/workflows, create the tag with a different token. Manual fallback (see the release checklist, manual tag check): gh release create $tag --repo $GH_REPO --target $TARGET --title $tag --generate-notes"
+              pre_flag=""
+              if [ "$is_pre" = "true" ]; then pre_flag=" --prerelease"; fi
+              echo "::error::could not create release $tag. GITHUB_TOKEN cannot create refs on commits that modify workflow files; if $TARGET touches .github/workflows, create the tag with a different token. Manual fallback (see the release checklist, manual tag check): gh release create $tag --repo $GH_REPO --target $TARGET --title $tag --generate-notes$pre_flag"
               exit 1
             fi
             created=true
@@ -196,7 +198,10 @@ jobs:
             sleep 3
           done
           if [ "$tag_sha" != "$TARGET" ]; then
-            if [ "$created" = "true" ]; then gh api -X DELETE "repos/$GH_REPO/releases/$release_id" || true; fi
+            if [ "$created" = "true" ] && ! gh api -X DELETE "repos/$GH_REPO/releases/$release_id"; then
+              echo "::error::cleanup failed: unverified release $release_id for $tag still exists. Delete it by hand: gh api -X DELETE repos/$GH_REPO/releases/$release_id"
+              exit 1
+            fi
             echo "::error::could not confirm $tag on $TARGET (last seen: ${tag_sha:-<missing or API error>}); refusing to publish or relabel. Move or delete the tag, then re-run."
             exit 1
           fi
