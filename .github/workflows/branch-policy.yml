@@ -5,6 +5,7 @@ name: Branch Policy
 # cannot edit the check it is judged by. It is safe here because the job has no
 # checkout, no secrets and no permissions, and never runs PR code: it only
 # compares event metadata (base/head ref and head repository).
+# ci.yml temporarily carries a duplicate "Branch Policy" job (bootstrap, see there).
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited]
