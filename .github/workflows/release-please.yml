@@ -117,10 +117,13 @@ jobs:
           n='(0|[1-9][0-9]*)'
           id='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
           semver="^$n\.$n\.$n(-$id(\.$id)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
-          if [[ ! "$version" =~ $semver ]]; then
-            echo "::error::unexpected manifest version '$version'"
-            exit 1
-          fi
+          check_semver() {
+            if [[ ! "$2" =~ $semver ]]; then
+              echo "::error::unexpected manifest version '$2' at $1"
+              exit 1
+            fi
+          }
+          check_semver "$SHA" "$version"
           tag="v${version}"
           is_pre=false
           if [[ "${version%%+*}" == *-* ]]; then is_pre=true; fi
@@ -147,12 +150,14 @@ jobs:
           # A promotion without a version bump releases nothing. An API error fails
           # closed. Exits before tag_ok is written, so relabel and dispatch are skipped.
           prev_version=$(gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$BEFORE" | jq -r '.["."]')
+          check_semver "$BEFORE" "$prev_version"
           if [ "$prev_version" = "$version" ]; then
             if [ -n "$tag_sha" ]; then
               echo "::notice::no version bump since previous main tip; $tag already tagged, nothing to do"
               exit 0
             fi
-            echo "::error::the previous bump to $tag was never tagged. Run the release checklist's manual tag check and tag the commit that bumped the version, then re-run."
+            echo "::error::the previous bump to $tag was never tagged. Re-run the release-please workflow for the ORIGINAL promotion that bumped it."
+            echo "::error::If a manual tag is needed (release checklist, manual tag check), put it on that promotion's second parent (its development commit), not on $TARGET."
             exit 1
           fi
 
