@@ -13,8 +13,15 @@ htmlcov/
 .coverage
 .coverage.*
 *.log
+# Pixi (pixi.lock is committed: CI installs --locked and check-conda-first gates it)
 .pixi/
-pixi.lock
 .env
 .venv/
 logs/
+
+# Git worktrees (per submodule worktree workflow)
+.worktrees/
+
+# Project management and AI development tools (local-only)
+.claude/
+.mcp.json

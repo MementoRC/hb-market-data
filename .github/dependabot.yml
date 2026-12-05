@@ -1,5 +1,8 @@
 version: 2
 updates:
+  # No "pip" ecosystem: pip pins are mirrors of conda pins, enforced by scripts/check_conda_first.py
+
+  # Existing GitHub Actions entry (drives ci-framework workflow bump PRs), unchanged
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
