@@ -16,15 +16,10 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: branch-policy-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   branch-policy:
     name: "Branch Policy"
     runs-on: ubuntu-latest
-    permissions: {}
     env:
       # Capture untrusted ref into environment variable before use in shell
       HEAD_REF: ${{ github.head_ref }}

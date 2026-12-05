@@ -112,18 +112,18 @@ jobs:
             exit 1
           fi
 
-          version=$(gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$SHA" | jq -r '.["."]')
           # SemVer 2.0.0: no leading zeros, non-empty identifiers.
           n='(0|[1-9][0-9]*)'
           id='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
           semver="^$n\.$n\.$n(-$id(\.$id)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
-          check_semver() {
-            if [[ ! "$2" =~ $semver ]]; then
-              echo "::error::unexpected manifest version '$2' at $1"
-              exit 1
-            fi
+          # Manifest version at commit $1, validated inside jq: a missing or invalid
+          # value makes jq (and so the pipeline) fail, which fails the step.
+          manifest_version() {
+            gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$1" \
+              | jq -er --arg re "$semver" '.["."] | select(type == "string" and test($re))' \
+              || { echo "::error::missing or invalid manifest version at $1" >&2; return 1; }
           }
-          check_semver "$SHA" "$version"
+          version=$(manifest_version "$SHA")
           tag="v${version}"
           is_pre=false
           if [[ "${version%%+*}" == *-* ]]; then is_pre=true; fi
@@ -149,8 +149,7 @@ jobs:
 
           # A promotion without a version bump releases nothing. An API error fails
           # closed. Exits before tag_ok is written, so relabel and dispatch are skipped.
-          prev_version=$(gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$BEFORE" | jq -r '.["."]')
-          check_semver "$BEFORE" "$prev_version"
+          prev_version=$(manifest_version "$BEFORE")
           if [ "$prev_version" = "$version" ]; then
             if [ -n "$tag_sha" ]; then
               echo "::notice::no version bump since previous main tip; $tag already tagged, nothing to do"
