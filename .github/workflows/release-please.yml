@@ -115,7 +115,7 @@ jobs:
           # SemVer 2.0.0: no leading zeros, non-empty identifiers.
           n='(0|[1-9][0-9]*)'
           id='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
-          semver="^$n\.$n\.$n(-$id(\.$id)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+          semver="\A$n\.$n\.$n(-$id(\.$id)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?\z"
           # Manifest version at commit $1, validated inside jq: a missing or invalid
           # value makes jq (and so the pipeline) fail, which fails the step.
           manifest_version() {
