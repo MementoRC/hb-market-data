@@ -143,6 +143,19 @@ jobs:
           }
 
           tag_sha=$(tag_commit)
+
+          # A promotion without a version bump releases nothing. An API error fails
+          # closed. Exits before tag_ok is written, so relabel and dispatch are skipped.
+          prev_version=$(gh api -H "$raw" "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$BEFORE" | jq -r '.["."]')
+          if [ "$prev_version" = "$version" ]; then
+            if [ -n "$tag_sha" ]; then
+              echo "::notice::no version bump since previous main tip; $tag already tagged, nothing to do"
+              exit 0
+            fi
+            echo "::error::the previous bump to $tag was never tagged. Run the release checklist's manual tag check and tag the commit that bumped the version, then re-run."
+            exit 1
+          fi
+
           if [ -n "$tag_sha" ] && [ "$tag_sha" != "$TARGET" ]; then
             refuse "$tag_sha"
           fi

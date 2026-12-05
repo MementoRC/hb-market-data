@@ -38,7 +38,7 @@ jobs:
       pip-policy-check: "enforce"
       codeql: true
 
-  # TRANSITIONAL: satisfies the required 'Branch Policy' check until main has branch-policy.yml (pull_request_target runs the base-branch copy). Remove once every repo's first round-5 promotion has landed.
+  # Fork PRs can edit this workflow; mitigated by the repo setting 'Require approval for fork pull request workflows from all outside collaborators' and owner-only merges to main.
   branch-policy:
     name: "Branch Policy"
     runs-on: ubuntu-latest
